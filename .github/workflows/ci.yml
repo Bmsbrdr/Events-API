@@ -8,10 +8,10 @@ on:
 
 jobs:
   test:
+    name: Build and test
     runs-on: ubuntu-latest
     env:
       EVENTS_API_BASE_URL: http://127.0.0.1:5000
-    environment: production
 
     steps:
       - name: Check out code
@@ -55,21 +55,48 @@ jobs:
           if docker container inspect events-api >/dev/null 2>&1; then
             docker rm --force events-api
           fi
-      - name: Log in to Docker Hub
+
+      - name: Export tested Docker image
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: docker save --output events-api.tar events-api:latest
+
+      - name: Upload tested Docker image
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: events-api-image
+          path: events-api.tar
+          if-no-files-found: error
+          retention-days: 7
+
+  deploy:
+    name: Publish and deploy
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+
+    steps:
+      - name: Download tested Docker image
+        uses: actions/download-artifact@v4
+        with:
+          name: events-api-image
+
+      - name: Load tested Docker image
+        run: docker load --input events-api.tar
+
+      - name: Log in to Docker Hub
         uses: docker/login-action@v4
         with:
           username: ${{ secrets.USER_NAME_GH }}
           password: ${{ secrets.DOCKER_HUB_USER_PW }}
 
       - name: Push image to Docker Hub
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |
           docker tag events-api:latest bmsbrdr/events-api:latest
           docker push bmsbrdr/events-api:latest
 
       - name: Trigger Render deploy
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
           RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_HOOK_1126 }}
         run: |
