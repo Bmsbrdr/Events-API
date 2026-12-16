@@ -10,9 +10,11 @@ info:
     email: support@example.com
 
 servers:
+  - url: /
+    description: Current server
   - url: http://localhost:5000
     description: Local development server
-  - url: https://api.example.com
+  - url: https://events-api-latest-0sxk.onrender.com
     description: Production server
 
 tags:
